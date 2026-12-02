@@ -1,8 +1,11 @@
 package es.caib.rfhab.back.controller.superadmin;
 
+import java.sql.Timestamp;
+import java.util.List;
+
+import javax.ejb.EJB;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
 
 import org.fundaciobit.genapp.common.i18n.I18NException;
 import org.fundaciobit.genapp.common.web.form.AdditionalButton;
@@ -15,12 +18,25 @@ import org.springframework.web.servlet.ModelAndView;
 import es.caib.rfhab.back.controller.webdb.UnitatController;
 import es.caib.rfhab.back.form.webdb.UnitatFilterForm;
 import es.caib.rfhab.back.form.webdb.UnitatForm;
+import es.caib.rfhab.back.security.LoginInfo;
+import es.caib.rfhab.ejb.SincroUnitatsService;
+import es.caib.rfhab.logic.ResultatSincroUnitats;
+import es.caib.rfhab.logic.UnitatLogicaService;
+import es.caib.rfhab.model.entity.SincroUnitats;
+import es.caib.rfhab.model.fields.SincroUnitatsFields;
+import es.caib.dir3caib.ws.api.unidad.UnidadWs;
 import es.caib.rfhab.pluginsib.dir3caib.Dir3CaibPlugin;
 
 @Controller
 @RequestMapping(value = "/superadmin/unitat")
 @SessionAttributes(types = { UnitatForm.class, UnitatFilterForm.class })
 public class UnitatSuperAdminController extends UnitatController {
+
+	@EJB(mappedName = UnitatLogicaService.JNDI_NAME)
+	private UnitatLogicaService unitatLogicaEjb;
+
+	@EJB(mappedName = SincroUnitatsService.JNDI_NAME)
+	private SincroUnitatsService sincroUnitatsEjb;
 
 	@Override
 	public String getTileForm() {
@@ -63,31 +79,45 @@ public class UnitatSuperAdminController extends UnitatController {
 	}
 
 	@RequestMapping(value = "/sincronitzar")
-	public ModelAndView option1(HttpSession session, HttpServletRequest request, HttpServletResponse response)
+	public ModelAndView sincronitzar(HttpServletRequest request, HttpServletResponse response)
 			throws Exception {
+		LoginInfo loginInfo = LoginInfo.getInstance();
+		String codiArrel = loginInfo.getCodiDir3Actual();
+		if (codiArrel == null || codiArrel.trim().isEmpty()) {
+			throw new I18NException("error.sincronitzardir3caib");
+		}
+		List<SincroUnitats> sincronitzacions = sincroUnitatsEjb
+				.select(SincroUnitatsFields.CODIENTITAT.equal(codiArrel));
 
-		Dir3CaibPlugin api = new Dir3CaibPlugin();
-		//TODO: obtenir codidir3 d'entitat actual
-		//TODO (si és primera descàrrega i volem dur tot l'arbre, passar null com a dates):
-		// Descarga ultimaDescarga = descargaEjb.ultimaDescarga(RegwebConstantes.DESCARGA_UNIDAD, entidadId);
-		// Timestamp fechaUltimaActualizacion = null;
-		// if (ultimaDescarga.getFechaImportacion() != null) {
-		// 	fechaUltimaActualizacion = new Timestamp(ultimaDescarga.getFechaImportacion().getTime());
-		// }
+		Timestamp dataDarreraSincro = null;
+		Timestamp dataPrimeraSincro = null;
+		if (sincronitzacions != null) {
+			for (SincroUnitats sincronitzacio : sincronitzacions) {
+				Timestamp darrera = sincronitzacio.getDataDarreraSincro();
+				if (darrera != null && (dataDarreraSincro == null || darrera.after(dataDarreraSincro))) {
+					dataDarreraSincro = darrera;
+				}
+				Timestamp primera = sincronitzacio.getDataPrimeraSincro();
+				if (primera != null && (dataPrimeraSincro == null || primera.before(dataPrimeraSincro))) {
+					dataPrimeraSincro = primera;
+				}
+			}
+		}
 
-		// // Establecemos la fecha de la primera sincronizacion
-		// Descarga primeraDescarga = descargaEjb.primeraDescarga(RegwebConstantes.DESCARGA_UNIDAD, entidadId);
-		// Timestamp fechaSincronizacion = null;
-		// if (primeraDescarga.getFechaImportacion() != null) {
-		// 	fechaSincronizacion = new Timestamp(primeraDescarga.getFechaImportacion().getTime());
-		// }
- 
-		// api.sincronitzar(entitatCodiDir3, fechaUltimaActualizacion, fechaSincronizacion);
-
-		// ModelAndView mav = new ModelAndView("option1Admin");
-		// mav.addObject("optionNumber", "OPCIÓ SINCRONITZAR AMB DIR3CAIB");
-		// return mav;
-		return llistatPaginat(request, response, 1);
+		boolean primeraSincro = sincronitzacions == null || sincronitzacions.isEmpty();
+		List<UnidadWs> arbre = new Dir3CaibPlugin().sincronitzar(codiArrel, dataDarreraSincro, dataPrimeraSincro);
+		ResultatSincroUnitats resultat = unitatLogicaEjb.sincronitzarArbreDir3(arbre, codiArrel, dataPrimeraSincro,
+				loginInfo.getUsuariPersona().getUsuariID(), primeraSincro);
+		if (resultat.isCalRevisio()) {
+			createMessageWarning(request, "unitats.sincronitzacio.completada.avisos", null);
+		} else {
+			createMessageSuccess(request, "unitats.sincronitzacio.completada", null);
+		}
+		ModelAndView llistat = llistatPaginat(request, response, 1);
+		if (resultat.isCalRevisio() && llistat != null) {
+			llistat.addObject("unitatSincroObservacions", resultat.getObservacions());
+		}
+		return llistat;
 	}
 
 }

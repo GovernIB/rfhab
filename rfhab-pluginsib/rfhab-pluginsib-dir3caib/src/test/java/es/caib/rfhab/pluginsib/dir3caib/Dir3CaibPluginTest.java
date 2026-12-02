@@ -44,10 +44,12 @@ public class Dir3CaibPluginTest {
         Dir3CaibPlugin plugin = new TestableDir3CaibPlugin(client.getClient(),
                 ENDPOINT, USUARI, CONTRASENYA);
 
-        plugin.sincronitzar("A04003003", null, null);
+        java.util.List<UnidadWs> unitats = plugin.sincronitzar("A04003003", null, null);
 
         assertTrue(((TestableDir3CaibPlugin) plugin).isCrearClientCridat());
         assertTrue(client.isObtenirArbreInvocat());
+        assertEquals(1, unitats.size());
+        assertEquals(client.getRespostaUnitat(), unitats.get(0));
         assertEquals("A04003003", client.getCodiRebut());
         assertNull(client.getDataActualitzacioRebuda());
         assertNull(client.getDataSincronitzacioRebuda());
@@ -144,6 +146,7 @@ public class Dir3CaibPluginTest {
         private Timestamp dataSincronitzacioRebuda;
         private java.util.List<UnidadWs> resposta = Collections.emptyList();
         private RuntimeException excepcio;
+        private UnidadWs respostaUnitat;
 
         private ClientDouble() {
             this.client = (Dir3CaibObtenerUnidadesWs) Proxy.newProxyInstance(
@@ -219,6 +222,11 @@ public class Dir3CaibPluginTest {
 
         private void setResposta(java.util.List<UnidadWs> resposta) {
             this.resposta = resposta;
+            this.respostaUnitat = resposta == null || resposta.isEmpty() ? null : resposta.get(0);
+        }
+
+        private UnidadWs getRespostaUnitat() {
+            return respostaUnitat;
         }
 
         private void setExcepcio(RuntimeException excepcio) {

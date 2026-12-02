@@ -25,7 +25,7 @@ public class Dir3CaibPlugin implements IDir3CaibPlugin {
 
 	protected Logger log = Logger.getLogger(this.getClass());
 
-	public void sincronitzar(String codiArrel, Timestamp fechaActualizacion, Timestamp fechaSincronizacion)
+	public List<UnidadWs> sincronitzar(String codiArrel, Timestamp fechaActualizacion, Timestamp fechaSincronizacion)
 			throws I18NException {
 
 		log.info("INICI Dir3CaibPlugin: sincronitzar");
@@ -38,13 +38,13 @@ public class Dir3CaibPlugin implements IDir3CaibPlugin {
 			} else {
 				log.info("Unitats DIR3 obtingudes: " + unitats.size());
 			}
+			log.info("FI Dir3CaibPlugin: sincronitzar");
+			return unitats;
 
 		} catch (Exception e) {
 			log.error("Error sincronitzant amb DIR3CAIB", e);
 			throw new I18NException(e, "error.sincronitzardir3caib");
 		}
-
-		log.info("FI Dir3CaibPlugin: sincronitzar");
 	}
 
 	protected List<UnidadWs> obtenirArbreUnidadesV2(String codiArrel, Timestamp fechaActualizacion,

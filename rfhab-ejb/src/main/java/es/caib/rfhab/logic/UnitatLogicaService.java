@@ -1,10 +1,12 @@
 package es.caib.rfhab.logic;
 
 import java.util.List;
+import java.sql.Timestamp;
 
 import javax.ejb.Local;
 import org.fundaciobit.genapp.common.i18n.I18NException;
 
+import es.caib.dir3caib.ws.api.unidad.UnidadWs;
 import es.caib.rfhab.ejb.UnitatService;
 import es.caib.rfhab.model.entity.Unitat;
 import es.caib.rfhab.persistence.UnitatJPA;
@@ -35,5 +37,8 @@ public interface UnitatLogicaService extends UnitatService {
     public Unitat findUnitatMare(Long unitatId, Long unitatIdTope) throws I18NException;
 
     public List<Unitat> findAllReferencingUnitats(List<Unitat> unitats, String codiInicial);
+
+    public ResultatSincroUnitats sincronitzarArbreDir3(List<UnidadWs> unitats, String codiArrel, Timestamp dataPrimeraSincro,
+            Long usuariId, boolean primeraSincro) throws I18NException;
 
 }

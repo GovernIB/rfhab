@@ -1,17 +1,32 @@
 package es.caib.rfhab.logic;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+import javax.annotation.security.RolesAllowed;
 import javax.annotation.security.PermitAll;
 import javax.ejb.Stateless;
+import javax.persistence.TypedQuery;
 
 import org.fundaciobit.genapp.common.i18n.I18NException;
 import org.fundaciobit.genapp.common.query.Where;
+import org.apache.commons.lang3.StringUtils;
+import es.caib.dir3caib.ws.api.unidad.UnidadWs;
+import es.caib.rfhab.commons.utils.Constants;
+import es.caib.rfhab.commons.utils.UnitatEstat;
 import es.caib.rfhab.ejb.UnitatEJB;
 import es.caib.rfhab.model.dao.IUnitatManager;
+import es.caib.rfhab.model.entity.SincroUnitats;
 import es.caib.rfhab.model.entity.Unitat;
 import es.caib.rfhab.model.fields.UnitatFields;
+import es.caib.rfhab.persistence.EntitatJPA;
+import es.caib.rfhab.persistence.LlocJPA;
+import es.caib.rfhab.persistence.SincroUnitatsJPA;
 import es.caib.rfhab.persistence.UnitatJPA;
 
 /**
@@ -149,5 +164,282 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         }
 
         return result;
+    }
+
+    @Override
+    @RolesAllowed(Constants.ROLE_EJB_FULL_ACCESS)
+    public ResultatSincroUnitats sincronitzarArbreDir3(List<UnidadWs> unitatsWs, String codiArrel,
+            java.sql.Timestamp dataPrimeraSincro,
+            Long usuariId, boolean primeraSincro) throws I18NException {
+        if (unitatsWs == null) {
+            throw new I18NException("error.sincronitzardir3caib");
+        }
+        if (StringUtils.isBlank(codiArrel) || usuariId == null) {
+            throw new I18NException("error.sincronitzardir3caib");
+        }
+        Set<String> clausRebudes = new HashSet<String>();
+        for (UnidadWs ws : unitatsWs) {
+            if (ws == null || StringUtils.isBlank(ws.getCodigo()) || StringUtils.isBlank(ws.getDenominacion())) {
+                throw new I18NException("error.sincronitzardir3caib");
+            }
+            if (!clausRebudes.add(clau(ws.getCodigo(), versioWs(ws)))) {
+                throw new I18NException("error.sincronitzardir3caib");
+            }
+        }
+
+        List<UnitatJPA> existents = getEntityManager()
+                .createQuery("SELECT u FROM UnitatJPA u", UnitatJPA.class).getResultList();
+        Map<String, UnitatJPA> perCodiVersio = new HashMap<String, UnitatJPA>();
+        for (UnitatJPA existent : existents) {
+            perCodiVersio.put(clau(existent.getCodi(), existent.getVersio()), existent);
+        }
+
+        Map<String, UnitatJPA> sincronitzades = new LinkedHashMap<String, UnitatJPA>();
+        Map<String, List<UnidadWs>> substitucionsPerHistoric = new HashMap<String, List<UnidadWs>>();
+        List<String> creades = new ArrayList<String>();
+        List<String> actualitzades = new ArrayList<String>();
+        List<String> donadesDeBaixa = new ArrayList<String>();
+        List<String> avisos = new ArrayList<String>();
+        List<String> detallsReferencies = new ArrayList<String>();
+        Set<Long> baixesAquestaSincro = new HashSet<Long>();
+        Set<String> vigentsRebudes = new HashSet<String>();
+
+        for (UnidadWs ws : unitatsWs) {
+            int versio = versioWs(ws);
+            String clau = clau(ws.getCodigo(), versio);
+            UnitatJPA unitat = perCodiVersio.get(clau);
+            boolean nova = unitat == null;
+            if (nova) {
+                unitat = new UnitatJPA();
+                unitat.setCodi(ws.getCodigo());
+                unitat.setVersio(versio);
+                getEntityManager().persist(unitat);
+                creades.add(clau);
+            } else {
+                actualitzades.add(clau);
+                if (UnitatEstat.VIGENT.getValue().equals(unitat.getEstat())
+                        && !UnitatEstat.VIGENT.getValue().equals(ws.getCodigoEstadoEntidad())) {
+                    baixesAquestaSincro.add(Long.valueOf(unitat.getUnitatID()));
+                    donadesDeBaixa.add(clau);
+                }
+            }
+
+            actualitzarDadesDir3(unitat, ws);
+            sincronitzades.put(clau, unitat);
+            perCodiVersio.put(clau, unitat);
+
+            if (UnitatEstat.VIGENT.getValue().equals(ws.getCodigoEstadoEntidad())) {
+                vigentsRebudes.add(clau);
+                List<String> historics = ws.getHistoricosUO();
+                if (historics != null) {
+                    for (String historic : historics) {
+                        if (StringUtils.isNotBlank(historic)) {
+                            List<UnidadWs> substitucions = substitucionsPerHistoric.get(historic);
+                            if (substitucions == null) {
+                                substitucions = new ArrayList<UnidadWs>();
+                                substitucionsPerHistoric.put(historic, substitucions);
+                            }
+                            substitucions.add(ws);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (UnidadWs ws : unitatsWs) {
+            if (ws == null || !UnitatEstat.VIGENT.getValue().equals(ws.getCodigoEstadoEntidad())) {
+                continue;
+            }
+            int versio = versioWs(ws);
+            for (UnitatJPA existent : existents) {
+                if (ws.getCodigo().equals(existent.getCodi()) && existent.getVersio() < versio
+                        && UnitatEstat.VIGENT.getValue().equals(existent.getEstat())) {
+                    existent.setEstat(UnitatEstat.NO_VIGENT.getValue());
+                    donadesDeBaixa.add(clau(existent.getCodi(), existent.getVersio()));
+                    baixesAquestaSincro.add(Long.valueOf(existent.getUnitatID()));
+                }
+            }
+        }
+
+        for (UnitatJPA existent : existents) {
+            if (substitucionsPerHistoric.containsKey(existent.getCodi())
+                    && !vigentsRebudes.contains(clau(existent.getCodi(), existent.getVersio()))
+                    && UnitatEstat.VIGENT.getValue().equals(existent.getEstat())) {
+                existent.setEstat(UnitatEstat.NO_VIGENT.getValue());
+                donadesDeBaixa.add(clau(existent.getCodi(), existent.getVersio()));
+                baixesAquestaSincro.add(Long.valueOf(existent.getUnitatID()));
+            }
+        }
+
+        Map<String, UnitatJPA> perCodiVigent = new HashMap<String, UnitatJPA>();
+        for (UnitatJPA unitat : existents) {
+            afegirSiVigentMesRecent(perCodiVigent, unitat);
+        }
+        for (UnitatJPA unitat : sincronitzades.values()) {
+            afegirSiVigentMesRecent(perCodiVigent, unitat);
+        }
+        for (UnidadWs ws : unitatsWs) {
+            if (ws == null) {
+                continue;
+            }
+            UnitatJPA unitat = sincronitzades.get(clau(ws.getCodigo(), versioWs(ws)));
+            unitat.setArrel(ws.getCodUnidadRaiz());
+            unitat.setArrelVersio(resoldreVersio(ws.getCodUnidadRaiz(), perCodiVigent));
+            unitat.setSuperior(ws.getCodUnidadSuperior());
+            unitat.setSuperiorVersio(resoldreVersio(ws.getCodUnidadSuperior(), perCodiVigent));
+        }
+
+        int referenciesActualitzades = 0;
+        for (UnitatJPA existent : existents) {
+            if (!baixesAquestaSincro.contains(Long.valueOf(existent.getUnitatID()))) {
+                continue;
+            }
+            UnitatJPA novaUnitat = null;
+            List<UnidadWs> candidates = substitucionsPerHistoric.get(existent.getCodi());
+            if (candidates == null || candidates.isEmpty()) {
+                UnitatJPA mateixaUnitatActual = perCodiVigent.get(existent.getCodi());
+                if (mateixaUnitatActual != null && mateixaUnitatActual.getUnitatID() != existent.getUnitatID()) {
+                    novaUnitat = mateixaUnitatActual;
+                }
+            } else {
+                novaUnitat = sincronitzades.get(clau(candidates.get(0).getCodigo(), versioWs(candidates.get(0))));
+            }
+
+            if (novaUnitat == null || novaUnitat.getUnitatID() == existent.getUnitatID()) {
+                long referenciesPendents = comptarReferencies(existent.getUnitatID());
+                if (referenciesPendents > 0) {
+                    avisos.add("La unitat " + existent.getCodi() + " v" + existent.getVersio()
+                            + " té " + referenciesPendents
+                            + " referències i no té substituta DIR3 identificable; s'han conservat.");
+                }
+                continue;
+            }
+
+            int referenciesUnitat = reassignarReferencies(existent.getUnitatID(), novaUnitat.getUnitatID());
+            referenciesActualitzades += referenciesUnitat;
+            if (referenciesUnitat > 0) {
+                detallsReferencies.add(existent.getCodi() + " v" + existent.getVersio() + " -> "
+                        + novaUnitat.getCodi() + " v" + novaUnitat.getVersio() + " (" + referenciesUnitat + ")");
+                if (candidates != null && candidates.size() > 1) {
+                    avisos.add("La unitat " + existent.getCodi() + " es divideix; assignada a "
+                            + novaUnitat.getCodi() + " (primera substituta). Revisar referències.");
+                }
+            }
+        }
+
+        List<String> unitatsLlegatConservades = new ArrayList<String>();
+        if (primeraSincro) {
+            for (UnitatJPA existent : existents) {
+                if (UnitatEstat.VIGENT.getValue().equals(existent.getEstat())
+                        && !vigentsRebudes.contains(clau(existent.getCodi(), existent.getVersio()))) {
+                    unitatsLlegatConservades.add(clau(existent.getCodi(), existent.getVersio()));
+                }
+            }
+            if (!unitatsLlegatConservades.isEmpty()) {
+                avisos.add(unitatsLlegatConservades.size()
+                        + " unitats manuals vigents no trobades a DIR3 s'han conservat per a revisió.");
+            }
+        }
+
+        String observacions = construirObservacions(creades, actualitzades, donadesDeBaixa,
+                referenciesActualitzades, detallsReferencies, avisos, unitatsLlegatConservades);
+        java.sql.Timestamp ara = new java.sql.Timestamp(System.currentTimeMillis());
+        SincroUnitats registre = new SincroUnitatsJPA(ara, ara,
+                dataPrimeraSincro == null ? ara : dataPrimeraSincro, codiArrel, observacions, usuariId);
+        getEntityManager().persist(registre);
+        return new ResultatSincroUnitats(!avisos.isEmpty(), observacions);
+    }
+
+    private void actualitzarDadesDir3(UnitatJPA unitat, UnidadWs ws) {
+        unitat.setCodi(ws.getCodigo());
+        unitat.setVersio(versioWs(ws));
+        unitat.setDenominacio(ws.getDenominacion());
+        unitat.setCooficial(ws.getDenomLenguaCooficial());
+        unitat.setEstat(UnitatEstat.VIGENT.getValue().equals(ws.getCodigoEstadoEntidad())
+                ? UnitatEstat.VIGENT.getValue()
+                : UnitatEstat.NO_VIGENT.getValue());
+    }
+
+    private int versioWs(UnidadWs ws) {
+        Long versio = ws.getVersion();
+        if (versio == null) {
+            return 0;
+        }
+        if (versio.longValue() > Integer.MAX_VALUE || versio.longValue() < Integer.MIN_VALUE) {
+            throw new IllegalArgumentException("La versió DIR3 no es pot representar com a enter: " + versio);
+        }
+        return versio.intValue();
+    }
+
+    private String clau(String codi, int versio) {
+        return codi + "#" + versio;
+    }
+
+    private void afegirSiVigentMesRecent(Map<String, UnitatJPA> vigents, UnitatJPA candidata) {
+        if (!UnitatEstat.VIGENT.getValue().equals(candidata.getEstat())) {
+            return;
+        }
+        UnitatJPA actual = vigents.get(candidata.getCodi());
+        if (actual == null || candidata.getVersio() > actual.getVersio()) {
+            vigents.put(candidata.getCodi(), candidata);
+        }
+    }
+
+    private Integer resoldreVersio(String codi, Map<String, UnitatJPA> perCodiVigent) {
+        if (StringUtils.isBlank(codi)) {
+            return null;
+        }
+        UnitatJPA unitat = perCodiVigent.get(codi);
+        return unitat == null ? null : Integer.valueOf(unitat.getVersio());
+    }
+
+    private int reassignarReferencies(long unitatAntigaId, long unitatNovaId) {
+        int actualitzades = 0;
+        TypedQuery<EntitatJPA> entitatsQuery = getEntityManager().createQuery(
+                "SELECT e FROM EntitatJPA e WHERE e.unitatID = :unitatId", EntitatJPA.class);
+        entitatsQuery.setParameter("unitatId", Long.valueOf(unitatAntigaId));
+        for (EntitatJPA entitat : entitatsQuery.getResultList()) {
+            entitat.setUnitatID(Long.valueOf(unitatNovaId));
+            actualitzades++;
+        }
+
+        TypedQuery<LlocJPA> llocsQuery = getEntityManager().createQuery(
+                "SELECT l FROM LlocJPA l WHERE l.unitatID = :unitatId AND l.dataBaixa IS NULL", LlocJPA.class);
+        llocsQuery.setParameter("unitatId", Long.valueOf(unitatAntigaId));
+        for (LlocJPA lloc : llocsQuery.getResultList()) {
+            lloc.setUnitatID(unitatNovaId);
+            actualitzades++;
+        }
+        return actualitzades;
+    }
+
+    private long comptarReferencies(long unitatId) {
+        Long entitats = getEntityManager().createQuery(
+                "SELECT COUNT(e.entitatID) FROM EntitatJPA e WHERE e.unitatID = :unitatId", Long.class)
+                .setParameter("unitatId", Long.valueOf(unitatId)).getSingleResult();
+        Long llocsActius = getEntityManager().createQuery(
+                "SELECT COUNT(l.llocID) FROM LlocJPA l WHERE l.unitatID = :unitatId AND l.dataBaixa IS NULL",
+                Long.class).setParameter("unitatId", Long.valueOf(unitatId)).getSingleResult();
+        return entitats.longValue() + llocsActius.longValue();
+    }
+
+    private String construirObservacions(List<String> creades, List<String> actualitzades,
+            List<String> donadesDeBaixa, int referenciesActualitzades, List<String> detallsReferencies,
+            List<String> avisos, List<String> unitatsLlegatConservades) {
+        List<String> notes = new ArrayList<String>();
+        notes.add("Unitats creades (" + creades.size() + "): " + creades);
+        notes.add("Unitats actualitzades (" + actualitzades.size() + "): " + actualitzades);
+        notes.add("Unitats no vigents (" + donadesDeBaixa.size() + "): " + donadesDeBaixa);
+        notes.add("Referències reassignades: " + referenciesActualitzades);
+        if (!detallsReferencies.isEmpty()) {
+            notes.add("Detall de reassignacions: " + detallsReferencies);
+        }
+        if (!unitatsLlegatConservades.isEmpty()) {
+            notes.add("Unitats manuals conservades per a revisió: " + unitatsLlegatConservades);
+        }
+        if (!avisos.isEmpty()) {
+            notes.add("Revisió manual necessària: " + avisos);
+        }
+        return String.join("\n", notes);
     }
 }

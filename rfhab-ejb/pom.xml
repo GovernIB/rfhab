@@ -35,6 +35,12 @@
             <artifactId>rfhab-commons</artifactId>
             <version>${project.version}</version>
         </dependency>        
+
+        <dependency>
+            <groupId>es.caib.rfhab.pluginsib</groupId>
+            <artifactId>rfhab-pluginsib-dir3caib</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         
         <dependency>
             <groupId>es.caib.rfhab.pluginsib</groupId>

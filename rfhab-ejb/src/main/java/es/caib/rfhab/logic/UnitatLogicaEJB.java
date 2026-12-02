@@ -10,8 +10,8 @@ import java.util.Set;
 
 import javax.annotation.security.RolesAllowed;
 import javax.annotation.security.PermitAll;
+import javax.ejb.EJB;
 import javax.ejb.Stateless;
-import javax.persistence.TypedQuery;
 
 import org.fundaciobit.genapp.common.i18n.I18NException;
 import org.fundaciobit.genapp.common.query.Where;
@@ -19,13 +19,16 @@ import org.apache.commons.lang3.StringUtils;
 import es.caib.dir3caib.ws.api.unidad.UnidadWs;
 import es.caib.rfhab.commons.utils.Constants;
 import es.caib.rfhab.commons.utils.UnitatEstat;
+import es.caib.rfhab.ejb.SincroUnitatsService;
 import es.caib.rfhab.ejb.UnitatEJB;
 import es.caib.rfhab.model.dao.IUnitatManager;
+import es.caib.rfhab.model.entity.Entitat;
+import es.caib.rfhab.model.entity.Lloc;
 import es.caib.rfhab.model.entity.SincroUnitats;
 import es.caib.rfhab.model.entity.Unitat;
+import es.caib.rfhab.model.fields.EntitatFields;
+import es.caib.rfhab.model.fields.LlocFields;
 import es.caib.rfhab.model.fields.UnitatFields;
-import es.caib.rfhab.persistence.EntitatJPA;
-import es.caib.rfhab.persistence.LlocJPA;
 import es.caib.rfhab.persistence.SincroUnitatsJPA;
 import es.caib.rfhab.persistence.UnitatJPA;
 
@@ -36,6 +39,15 @@ import es.caib.rfhab.persistence.UnitatJPA;
  */
 @Stateless
 public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
+
+    @EJB(mappedName = EntitatLogicaService.JNDI_NAME)
+    private EntitatLogicaService entitatLogicaEjb;
+
+    @EJB(mappedName = LlocLogicaService.JNDI_NAME)
+    private LlocLogicaService llocLogicaEjb;
+
+    @EJB(mappedName = SincroUnitatsService.JNDI_NAME)
+    private SincroUnitatsService sincroUnitatsEjb;
 
     @Override
     @PermitAll
@@ -187,14 +199,13 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             }
         }
 
-        List<UnitatJPA> existents = getEntityManager()
-                .createQuery("SELECT u FROM UnitatJPA u", UnitatJPA.class).getResultList();
-        Map<String, UnitatJPA> perCodiVersio = new HashMap<String, UnitatJPA>();
-        for (UnitatJPA existent : existents) {
+        List<Unitat> existents = select(UnitatFields.UNITATID.isNotNull());
+        Map<String, Unitat> perCodiVersio = new HashMap<String, Unitat>();
+        for (Unitat existent : existents) {
             perCodiVersio.put(clau(existent.getCodi(), existent.getVersio()), existent);
         }
 
-        Map<String, UnitatJPA> sincronitzades = new LinkedHashMap<String, UnitatJPA>();
+        Map<String, Unitat> sincronitzades = new LinkedHashMap<String, Unitat>();
         Map<String, List<UnidadWs>> substitucionsPerHistoric = new HashMap<String, List<UnidadWs>>();
         List<String> creades = new ArrayList<String>();
         List<String> actualitzades = new ArrayList<String>();
@@ -207,13 +218,12 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         for (UnidadWs ws : unitatsWs) {
             int versio = versioWs(ws);
             String clau = clau(ws.getCodigo(), versio);
-            UnitatJPA unitat = perCodiVersio.get(clau);
+            Unitat unitat = perCodiVersio.get(clau);
             boolean nova = unitat == null;
             if (nova) {
-                unitat = new UnitatJPA();
-                unitat.setCodi(ws.getCodigo());
-                unitat.setVersio(versio);
-                getEntityManager().persist(unitat);
+                UnitatJPA novaUnitat = new UnitatJPA();
+                actualitzarDadesDir3(novaUnitat, ws);
+                unitat = create(novaUnitat);
                 creades.add(clau);
             } else {
                 actualitzades.add(clau);
@@ -224,7 +234,9 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 }
             }
 
-            actualitzarDadesDir3(unitat, ws);
+            if (!nova) {
+                actualitzarDadesDir3(unitat, ws);
+            }
             sincronitzades.put(clau, unitat);
             perCodiVersio.put(clau, unitat);
 
@@ -251,7 +263,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 continue;
             }
             int versio = versioWs(ws);
-            for (UnitatJPA existent : existents) {
+            for (Unitat existent : existents) {
                 if (ws.getCodigo().equals(existent.getCodi()) && existent.getVersio() < versio
                         && UnitatEstat.VIGENT.getValue().equals(existent.getEstat())) {
                     existent.setEstat(UnitatEstat.NO_VIGENT.getValue());
@@ -261,7 +273,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             }
         }
 
-        for (UnitatJPA existent : existents) {
+        for (Unitat existent : existents) {
             if (substitucionsPerHistoric.containsKey(existent.getCodi())
                     && !vigentsRebudes.contains(clau(existent.getCodi(), existent.getVersio()))
                     && UnitatEstat.VIGENT.getValue().equals(existent.getEstat())) {
@@ -271,18 +283,18 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             }
         }
 
-        Map<String, UnitatJPA> perCodiVigent = new HashMap<String, UnitatJPA>();
-        for (UnitatJPA unitat : existents) {
+        Map<String, Unitat> perCodiVigent = new HashMap<String, Unitat>();
+        for (Unitat unitat : existents) {
             afegirSiVigentMesRecent(perCodiVigent, unitat);
         }
-        for (UnitatJPA unitat : sincronitzades.values()) {
+        for (Unitat unitat : sincronitzades.values()) {
             afegirSiVigentMesRecent(perCodiVigent, unitat);
         }
         for (UnidadWs ws : unitatsWs) {
             if (ws == null) {
                 continue;
             }
-            UnitatJPA unitat = sincronitzades.get(clau(ws.getCodigo(), versioWs(ws)));
+            Unitat unitat = sincronitzades.get(clau(ws.getCodigo(), versioWs(ws)));
             unitat.setArrel(ws.getCodUnidadRaiz());
             unitat.setArrelVersio(resoldreVersio(ws.getCodUnidadRaiz(), perCodiVigent));
             unitat.setSuperior(ws.getCodUnidadSuperior());
@@ -290,14 +302,14 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         }
 
         int referenciesActualitzades = 0;
-        for (UnitatJPA existent : existents) {
+        for (Unitat existent : existents) {
             if (!baixesAquestaSincro.contains(Long.valueOf(existent.getUnitatID()))) {
                 continue;
             }
-            UnitatJPA novaUnitat = null;
+            Unitat novaUnitat = null;
             List<UnidadWs> candidates = substitucionsPerHistoric.get(existent.getCodi());
             if (candidates == null || candidates.isEmpty()) {
-                UnitatJPA mateixaUnitatActual = perCodiVigent.get(existent.getCodi());
+                Unitat mateixaUnitatActual = perCodiVigent.get(existent.getCodi());
                 if (mateixaUnitatActual != null && mateixaUnitatActual.getUnitatID() != existent.getUnitatID()) {
                     novaUnitat = mateixaUnitatActual;
                 }
@@ -329,7 +341,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
 
         List<String> unitatsLlegatConservades = new ArrayList<String>();
         if (primeraSincro) {
-            for (UnitatJPA existent : existents) {
+            for (Unitat existent : existents) {
                 if (UnitatEstat.VIGENT.getValue().equals(existent.getEstat())
                         && !vigentsRebudes.contains(clau(existent.getCodi(), existent.getVersio()))) {
                     unitatsLlegatConservades.add(clau(existent.getCodi(), existent.getVersio()));
@@ -346,11 +358,11 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         java.sql.Timestamp ara = new java.sql.Timestamp(System.currentTimeMillis());
         SincroUnitats registre = new SincroUnitatsJPA(ara, ara,
                 dataPrimeraSincro == null ? ara : dataPrimeraSincro, codiArrel, observacions, usuariId);
-        getEntityManager().persist(registre);
+        sincroUnitatsEjb.create(registre);
         return new ResultatSincroUnitats(!avisos.isEmpty(), observacions);
     }
 
-    private void actualitzarDadesDir3(UnitatJPA unitat, UnidadWs ws) {
+    private void actualitzarDadesDir3(Unitat unitat, UnidadWs ws) {
         unitat.setCodi(ws.getCodigo());
         unitat.setVersio(versioWs(ws));
         unitat.setDenominacio(ws.getDenominacion());
@@ -375,52 +387,48 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         return codi + "#" + versio;
     }
 
-    private void afegirSiVigentMesRecent(Map<String, UnitatJPA> vigents, UnitatJPA candidata) {
+    private void afegirSiVigentMesRecent(Map<String, Unitat> vigents, Unitat candidata) {
         if (!UnitatEstat.VIGENT.getValue().equals(candidata.getEstat())) {
             return;
         }
-        UnitatJPA actual = vigents.get(candidata.getCodi());
+        Unitat actual = vigents.get(candidata.getCodi());
         if (actual == null || candidata.getVersio() > actual.getVersio()) {
             vigents.put(candidata.getCodi(), candidata);
         }
     }
 
-    private Integer resoldreVersio(String codi, Map<String, UnitatJPA> perCodiVigent) {
+    private Integer resoldreVersio(String codi, Map<String, Unitat> perCodiVigent) {
         if (StringUtils.isBlank(codi)) {
             return null;
         }
-        UnitatJPA unitat = perCodiVigent.get(codi);
+        Unitat unitat = perCodiVigent.get(codi);
         return unitat == null ? null : Integer.valueOf(unitat.getVersio());
     }
 
-    private int reassignarReferencies(long unitatAntigaId, long unitatNovaId) {
+    private int reassignarReferencies(long unitatAntigaId, long unitatNovaId) throws I18NException {
         int actualitzades = 0;
-        TypedQuery<EntitatJPA> entitatsQuery = getEntityManager().createQuery(
-                "SELECT e FROM EntitatJPA e WHERE e.unitatID = :unitatId", EntitatJPA.class);
-        entitatsQuery.setParameter("unitatId", Long.valueOf(unitatAntigaId));
-        for (EntitatJPA entitat : entitatsQuery.getResultList()) {
+        List<Entitat> entitats = entitatLogicaEjb.select(EntitatFields.UNITATID.equal(unitatAntigaId));
+        for (Entitat entitat : entitats) {
             entitat.setUnitatID(Long.valueOf(unitatNovaId));
+            entitatLogicaEjb.update(entitat);
             actualitzades++;
         }
 
-        TypedQuery<LlocJPA> llocsQuery = getEntityManager().createQuery(
-                "SELECT l FROM LlocJPA l WHERE l.unitatID = :unitatId AND l.dataBaixa IS NULL", LlocJPA.class);
-        llocsQuery.setParameter("unitatId", Long.valueOf(unitatAntigaId));
-        for (LlocJPA lloc : llocsQuery.getResultList()) {
+        List<Lloc> llocs = llocLogicaEjb.select(Where.AND(
+                LlocFields.UNITATID.equal(unitatAntigaId), LlocFields.DATABAIXA.isNull()));
+        for (Lloc lloc : llocs) {
             lloc.setUnitatID(unitatNovaId);
+            llocLogicaEjb.update(lloc);
             actualitzades++;
         }
         return actualitzades;
     }
 
-    private long comptarReferencies(long unitatId) {
-        Long entitats = getEntityManager().createQuery(
-                "SELECT COUNT(e.entitatID) FROM EntitatJPA e WHERE e.unitatID = :unitatId", Long.class)
-                .setParameter("unitatId", Long.valueOf(unitatId)).getSingleResult();
-        Long llocsActius = getEntityManager().createQuery(
-                "SELECT COUNT(l.llocID) FROM LlocJPA l WHERE l.unitatID = :unitatId AND l.dataBaixa IS NULL",
-                Long.class).setParameter("unitatId", Long.valueOf(unitatId)).getSingleResult();
-        return entitats.longValue() + llocsActius.longValue();
+    private long comptarReferencies(long unitatId) throws I18NException {
+        long entitats = entitatLogicaEjb.count(EntitatFields.UNITATID.equal(unitatId));
+        long llocsActius = llocLogicaEjb.count(Where.AND(
+                LlocFields.UNITATID.equal(unitatId), LlocFields.DATABAIXA.isNull()));
+        return entitats + llocsActius;
     }
 
     private String construirObservacions(List<String> creades, List<String> actualitzades,

@@ -23,12 +23,14 @@ import es.caib.rfhab.ejb.SincroUnitatsService;
 import es.caib.rfhab.ejb.UnitatEJB;
 import es.caib.rfhab.model.dao.IUnitatManager;
 import es.caib.rfhab.model.entity.Entitat;
+import es.caib.rfhab.model.entity.HistoricLloc;
 import es.caib.rfhab.model.entity.Lloc;
 import es.caib.rfhab.model.entity.SincroUnitats;
 import es.caib.rfhab.model.entity.Unitat;
 import es.caib.rfhab.model.fields.EntitatFields;
 import es.caib.rfhab.model.fields.LlocFields;
 import es.caib.rfhab.model.fields.UnitatFields;
+import es.caib.rfhab.persistence.HistoricLlocJPA;
 import es.caib.rfhab.persistence.SincroUnitatsJPA;
 import es.caib.rfhab.persistence.UnitatJPA;
 
@@ -48,6 +50,9 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
 
     @EJB(mappedName = SincroUnitatsService.JNDI_NAME)
     private SincroUnitatsService sincroUnitatsEjb;
+
+    @EJB(mappedName = HistoricLlocLogicaService.JNDI_NAME)
+    private HistoricLlocLogicaService historicLlocLogicaEjb;
 
     @Override
     @PermitAll
@@ -327,7 +332,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 continue;
             }
 
-            int referenciesUnitat = reassignarReferencies(existent.getUnitatID(), novaUnitat.getUnitatID());
+            int referenciesUnitat = reassignarReferencies(existent, novaUnitat, usuariId);
             referenciesActualitzades += referenciesUnitat;
             if (referenciesUnitat > 0) {
                 detallsReferencies.add(existent.getCodi() + " v" + existent.getVersio() + " -> "
@@ -405,20 +410,33 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         return unitat == null ? null : Integer.valueOf(unitat.getVersio());
     }
 
-    private int reassignarReferencies(long unitatAntigaId, long unitatNovaId) throws I18NException {
+    private int reassignarReferencies(Unitat unitatAntiga, Unitat unitatNova, Long usuariId)
+            throws I18NException {
         int actualitzades = 0;
-        List<Entitat> entitats = entitatLogicaEjb.select(EntitatFields.UNITATID.equal(unitatAntigaId));
+        List<Entitat> entitats = entitatLogicaEjb
+                .select(EntitatFields.UNITATID.equal(unitatAntiga.getUnitatID()));
         for (Entitat entitat : entitats) {
-            entitat.setUnitatID(Long.valueOf(unitatNovaId));
+            entitat.setUnitatID(Long.valueOf(unitatNova.getUnitatID()));
             entitatLogicaEjb.update(entitat);
             actualitzades++;
         }
 
         List<Lloc> llocs = llocLogicaEjb.select(Where.AND(
-                LlocFields.UNITATID.equal(unitatAntigaId), LlocFields.DATABAIXA.isNull()));
+                LlocFields.UNITATID.equal(unitatAntiga.getUnitatID()), LlocFields.DATABAIXA.isNull()));
         for (Lloc lloc : llocs) {
-            lloc.setUnitatID(unitatNovaId);
+            lloc.setUnitatID(unitatNova.getUnitatID());
             llocLogicaEjb.update(lloc);
+            HistoricLlocJPA historicLloc = new HistoricLlocJPA();
+            historicLloc.setLlocID(lloc.getLlocID());
+            historicLloc.setNumeroCai(Constants.NUMEROCAI_BUIT);
+            historicLloc.setDataCreacio(new java.sql.Timestamp(System.currentTimeMillis()));
+            historicLloc.setUsuariID(usuariId);
+            String observacions = "Unitat DIR3 del lloc " + lloc.getCodiLlocPropi()
+                    + " canviada de " + unitatAntiga.getCodi() + " v" + unitatAntiga.getVersio()
+                    + " a " + unitatNova.getCodi() + " v" + unitatNova.getVersio()
+                    + " durant la sincronització DIR3.";
+            HistoricLloc historicCreat = historicLlocLogicaEjb.create(historicLloc, observacions);
+            log.info("Històric de Lloc creat: " + historicCreat.getHistoricllocID());
             actualitzades++;
         }
         return actualitzades;

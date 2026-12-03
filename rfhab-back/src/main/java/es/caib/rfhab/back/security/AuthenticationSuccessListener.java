@@ -82,7 +82,7 @@ public class AuthenticationSuccessListener implements ApplicationListener<Intera
 
         SecurityContext sc = SecurityContextHolder.getContext();
         Authentication au = sc.getAuthentication();
-        String entitatCodi;
+        String entitatCodi = null;
 
         if (au == null) {
             // TODO traduccio
@@ -213,7 +213,7 @@ public class AuthenticationSuccessListener implements ApplicationListener<Intera
         UserInfo info = null;
         boolean necesitaConfigurar = false;
         UsuariJPA persona = null;
-        String codiDir3Actual = null;
+        String codiDir3Actual = entitatCodi;
 
         if (usuariPersona == null) {
 

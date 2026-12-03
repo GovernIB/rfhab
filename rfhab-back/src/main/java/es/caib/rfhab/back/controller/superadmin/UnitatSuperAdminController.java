@@ -84,7 +84,7 @@ public class UnitatSuperAdminController extends UnitatController {
 		LoginInfo loginInfo = LoginInfo.getInstance();
 		String codiArrel = loginInfo.getCodiDir3Actual();
 		if (codiArrel == null || codiArrel.trim().isEmpty()) {
-			throw new I18NException("error.sincronitzardir3caib");
+			throw new I18NException("error.sincronitzardir3caib.codi.entitat");
 		}
 		List<SincroUnitats> sincronitzacions = sincroUnitatsEjb
 				.select(SincroUnitatsFields.CODIENTITAT.equal(codiArrel));

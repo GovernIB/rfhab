@@ -23,6 +23,8 @@ import javax.xml.ws.BindingProvider;
 
 public class Dir3CaibPlugin implements IDir3CaibPlugin {
 
+	private static final String PATH_OBTENIR_UNITATS = "/ws/Dir3CaibObtenerUnidades";
+
 	protected Logger log = Logger.getLogger(this.getClass());
 
 	public List<UnidadWs> sincronitzar(String codiArrel, Timestamp fechaActualizacion, Timestamp fechaSincronizacion)
@@ -105,16 +107,7 @@ public class Dir3CaibPlugin implements IDir3CaibPlugin {
 			return null;
 		}
 
-		String endpointTrim = endpoint.trim();
-		if (endpointTrim.toLowerCase().contains("?wsdl")) {
-			return new URL(endpointTrim);
-		}
-
-		if (endpointTrim.contains("?")) {
-			return new URL(endpointTrim + "&wsdl");
-		}
-
-		return new URL(endpointTrim + "?wsdl");
+		return new URL(normalitzarEndpoint(endpoint) + "?wsdl");
 	}
 
 	protected String normalitzarEndpoint(String endpoint) {
@@ -125,7 +118,15 @@ public class Dir3CaibPlugin implements IDir3CaibPlugin {
 		String endpointTrim = endpoint.trim();
 		int wsdlIndex = endpointTrim.toLowerCase().indexOf("?wsdl");
 		if (wsdlIndex >= 0) {
-			return endpointTrim.substring(0, wsdlIndex);
+			endpointTrim = endpointTrim.substring(0, wsdlIndex);
+		}
+
+		while (endpointTrim.endsWith("/")) {
+			endpointTrim = endpointTrim.substring(0, endpointTrim.length() - 1);
+		}
+
+		if (!endpointTrim.toLowerCase().endsWith(PATH_OBTENIR_UNITATS.toLowerCase())) {
+			endpointTrim += PATH_OBTENIR_UNITATS;
 		}
 
 		return endpointTrim;

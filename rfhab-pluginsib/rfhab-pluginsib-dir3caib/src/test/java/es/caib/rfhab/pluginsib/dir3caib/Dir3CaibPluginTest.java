@@ -80,6 +80,22 @@ public class Dir3CaibPluginTest {
     }
 
     @Test
+    public void endpointBaseHaDeConstruirWsdlDelServeiDir3() throws Exception {
+        TestableDir3CaibPlugin plugin = new TestableDir3CaibPlugin(null, ENDPOINT, USUARI, CONTRASENYA);
+
+        assertEquals(normalitzarEndpoint(ENDPOINT) + "?wsdl",
+                plugin.construirWsdlUrl(ENDPOINT).toExternalForm());
+    }
+
+    @Test
+    public void endpointWsdlCompletNoHaDeDuplicarPathDelServei() throws Exception {
+        String endpointWsdl = normalitzarEndpoint(ENDPOINT) + "?wsdl";
+        TestableDir3CaibPlugin plugin = new TestableDir3CaibPlugin(null, endpointWsdl, USUARI, CONTRASENYA);
+
+        assertEquals(endpointWsdl, plugin.construirWsdlUrl(endpointWsdl).toExternalForm());
+    }
+
+    @Test
     public void sincronitzarHaDeRellancarI18NExceptionQuanFallaElClient() throws Exception {
         ClientDouble client = new ClientDouble();
         client.setExcepcio(new RuntimeException("boom"));
@@ -261,7 +277,13 @@ public class Dir3CaibPluginTest {
         String endpointTrim = endpoint.trim();
         int wsdlIndex = endpointTrim.toLowerCase().indexOf("?wsdl");
         if (wsdlIndex >= 0) {
-            return endpointTrim.substring(0, wsdlIndex);
+            endpointTrim = endpointTrim.substring(0, wsdlIndex);
+        }
+        while (endpointTrim.endsWith("/")) {
+            endpointTrim = endpointTrim.substring(0, endpointTrim.length() - 1);
+        }
+        if (!endpointTrim.toLowerCase().endsWith("/ws/dir3caibobtenerunidades")) {
+            endpointTrim += "/ws/Dir3CaibObtenerUnidades";
         }
         return endpointTrim;
     }

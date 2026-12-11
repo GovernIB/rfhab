@@ -13,6 +13,7 @@ public class EntitatBean implements Entitat {
 	boolean actiu;
 	java.lang.Long unitatID;
 	java.sql.Timestamp dataBaixa;
+	boolean manteniment;
 
 
   /** Constructor Buit */
@@ -20,24 +21,27 @@ public class EntitatBean implements Entitat {
   }
 
   /** Constructor amb tots els camps  */
-  public EntitatBean(long entitatID , java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa) {
+  public EntitatBean(long entitatID , java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa , boolean manteniment) {
     this.entitatID=entitatID;
     this.nom=nom;
     this.actiu=actiu;
     this.unitatID=unitatID;
     this.dataBaixa=dataBaixa;
+    this.manteniment=manteniment;
 }
   /** Constructor sense valors autoincrementals */
-  public EntitatBean(java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa) {
+  public EntitatBean(java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa , boolean manteniment) {
     this.nom=nom;
     this.actiu=actiu;
     this.unitatID=unitatID;
     this.dataBaixa=dataBaixa;
+    this.manteniment=manteniment;
 }
   /** Constructor dels valors Not Null */
-  public EntitatBean(long entitatID , boolean actiu) {
+  public EntitatBean(long entitatID , boolean actiu , boolean manteniment) {
     this.entitatID=entitatID;
     this.actiu=actiu;
+    this.manteniment=manteniment;
 }
   public EntitatBean(Entitat __bean) {
     this.setEntitatID(__bean.getEntitatID());
@@ -45,6 +49,7 @@ public class EntitatBean implements Entitat {
     this.setActiu(__bean.isActiu());
     this.setUnitatID(__bean.getUnitatID());
     this.setDataBaixa(__bean.getDataBaixa());
+    this.setManteniment(__bean.isManteniment());
 	}
 
 	public long getEntitatID() {
@@ -82,6 +87,13 @@ public class EntitatBean implements Entitat {
 		this.dataBaixa = _dataBaixa_;
 	};
 
+	public boolean isManteniment() {
+		return(manteniment);
+	};
+	public void setManteniment(boolean _manteniment_) {
+		this.manteniment = _manteniment_;
+	};
+
 
 
   // ======================================
@@ -94,6 +106,7 @@ public class EntitatBean implements Entitat {
     __tmp.setActiu(__bean.isActiu());
     __tmp.setUnitatID(__bean.getUnitatID());
     __tmp.setDataBaixa(__bean.getDataBaixa());
+    __tmp.setManteniment(__bean.isManteniment());
 		return __tmp;
 	}
 

@@ -4,6 +4,9 @@ import java.util.List;
 
 import javax.annotation.security.PermitAll;
 import javax.ejb.Stateless;
+import javax.ejb.TransactionAttribute;
+import javax.ejb.TransactionAttributeType;
+import javax.persistence.LockModeType;
 import javax.persistence.TypedQuery;
 
 import org.fundaciobit.genapp.common.KeyValue;
@@ -98,5 +101,56 @@ public class EntitatLogicaEJB extends EntitatEJB implements EntitatLogicaService
 		// Where entitatWhere = entitatQueryPath.ENTITATID().equal(entitatId);
 		// java.util.List<Unitat> result = select(Where.AND(unitatJoin, entitatWhere));
 		// return result.isEmpty() ? null : (UnitatJPA) result.get(0);
+	}
+
+	@Override
+	@PermitAll
+	public boolean isManteniment(Long entitatId) {
+		if (entitatId == null) {
+			return false;
+		}
+
+		EntitatJPA entitat = getEntityManager().find(EntitatJPA.class, entitatId);
+		if (entitat == null) {
+			return false;
+		}
+		getEntityManager().refresh(entitat);
+		return entitat.isManteniment();
+	}
+
+	@Override
+	@PermitAll
+	@TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
+	public boolean iniciarManteniment(Long entitatId) {
+		if (entitatId == null) {
+			throw new IllegalArgumentException("L'identificador de l'entitat és obligatori.");
+		}
+
+		EntitatJPA entitat = getEntityManager().find(EntitatJPA.class, entitatId, LockModeType.PESSIMISTIC_WRITE);
+		if (entitat == null) {
+			throw new IllegalArgumentException("No s'ha trobat l'entitat " + entitatId + ".");
+		}
+		if (entitat.isManteniment()) {
+			return false;
+		}
+
+		entitat.setManteniment(true);
+		return true;
+	}
+
+	@Override
+	@PermitAll
+	@TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
+	public void finalitzarManteniment(Long entitatId) {
+		if (entitatId == null) {
+			throw new IllegalArgumentException("L'identificador de l'entitat és obligatori.");
+		}
+
+		EntitatJPA entitat = getEntityManager().find(EntitatJPA.class, entitatId, LockModeType.PESSIMISTIC_WRITE);
+		if (entitat == null) {
+			throw new IllegalArgumentException("No s'ha trobat l'entitat " + entitatId + ".");
+		}
+
+		entitat.setManteniment(false);
 	}
 }

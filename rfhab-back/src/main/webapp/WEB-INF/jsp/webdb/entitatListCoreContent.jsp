@@ -67,6 +67,14 @@
              </c:if>
           </td>
         </c:if>
+        <c:if test="${!gen:contains(__theFilterForm.hiddenFields,EntitatFields.MANTENIMENT)}">
+        <td>
+            <img height="18" width="18" src="<c:url value="/img/icn_alert_${entitat.manteniment?'success':'error'}.png"/>" alt="${entitat.manteniment}" >
+             <c:if test="${empty entitat.manteniment}">
+             <span aria-hidden="true">&nbsp;</span><span class="sr-only">Sense valor</span>
+             </c:if>
+          </td>
+        </c:if>
 
 
         <!--  /** Additional Fields */  -->

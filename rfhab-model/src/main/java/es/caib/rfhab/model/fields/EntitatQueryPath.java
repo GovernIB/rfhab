@@ -31,6 +31,10 @@ public class EntitatQueryPath extends org.fundaciobit.genapp.common.query.QueryP
     return new TimestampField(getQueryPath(), EntitatFields.DATABAIXA);
   }
 
+  public BooleanField MANTENIMENT() {
+    return new BooleanField(getQueryPath(), EntitatFields.MANTENIMENT);
+  }
+
 
 
   @Override

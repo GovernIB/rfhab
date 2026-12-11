@@ -55,8 +55,8 @@ public class EntitatJPAManager
         return list.toArray(new Entitat[list.size()]);
     };
 
-    public Entitat create( java.lang.String _nom_, boolean _actiu_, java.lang.Long _unitatID_, java.sql.Timestamp _dataBaixa_) throws I18NException {
-        EntitatJPA __bean =  new EntitatJPA(_nom_,_actiu_,_unitatID_,_dataBaixa_);
+    public Entitat create( java.lang.String _nom_, boolean _actiu_, java.lang.Long _unitatID_, java.sql.Timestamp _dataBaixa_, boolean _manteniment_) throws I18NException {
+        EntitatJPA __bean =  new EntitatJPA(_nom_,_actiu_,_unitatID_,_dataBaixa_,_manteniment_);
         return create(__bean);
     }
 

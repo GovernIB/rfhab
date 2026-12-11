@@ -188,6 +188,26 @@
 
     
         </c:if>
+        <c:if test="${gen:contains(__theFilterForm.filterByFields ,EntitatFields.MANTENIMENT)}">
+            <div class="input-group" style="padding-right: 24px;padding-bottom: 4px;">
+            <%-- FILTRE NUMERO DESDE-FINS --%>
+              <label id="entitat_manteniment" style="display: inline;">
+              <span class="add-on"><fmt:message key="entitat.manteniment" />:</span>
+              </label>
+
+              <span class="add-on">&nbsp;<fmt:message key="genapp.from" /></span>
+              
+              <form:input cssClass="input-append input-small" path="mantenimentDesde"  aria-labelledby="entitat_manteniment" />
+
+
+              <span class="add-on">&nbsp;<fmt:message key="genapp.to" />&nbsp;</span>
+
+              <form:input cssClass="input-append input-small search-query" path="mantenimentFins"  aria-labelledby="entitat_manteniment" />
+
+            </div>
+
+
+        </c:if>
 
       <c:forEach var="__entry" items="${__theFilterForm.additionalFields}">
       <c:if test="${ __entry.key >= 0 && not empty __entry.value.searchBy }">

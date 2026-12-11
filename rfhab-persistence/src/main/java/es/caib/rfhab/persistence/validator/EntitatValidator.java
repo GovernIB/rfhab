@@ -36,6 +36,10 @@ public class EntitatValidator<I extends Entitat>
         "genapp.validation.required",
         new org.fundaciobit.genapp.common.i18n.I18NArgumentCode(get(ACTIU)));
 
+    __vr.rejectIfEmptyOrWhitespace(__target__,MANTENIMENT, 
+        "genapp.validation.required",
+        new org.fundaciobit.genapp.common.i18n.I18NArgumentCode(get(MANTENIMENT)));
+
     // Check size
     if (__vr.getFieldErrorCount(NOM) == 0) {
       java.lang.String __nom = __target__.getNom();

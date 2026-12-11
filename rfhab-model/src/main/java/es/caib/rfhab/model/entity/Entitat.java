@@ -17,6 +17,9 @@ public interface Entitat extends org.fundaciobit.genapp.common.IGenAppEntity {
 	public java.sql.Timestamp getDataBaixa();
 	public void setDataBaixa(java.sql.Timestamp _dataBaixa_);
 
+	public boolean isManteniment();
+	public void setManteniment(boolean _manteniment_);
+
 
 
   // ======================================

@@ -28,4 +28,10 @@ public interface EntitatLogicaService extends EntitatService {
 	public Entitat findByUnitatId(Long unitatId) throws I18NException;
 
 	public String findCodiDir3ByEntitatId(Long entitatId) throws I18NException;
+
+	public boolean isManteniment(Long entitatId);
+
+	public boolean iniciarManteniment(Long entitatId);
+
+	public void finalitzarManteniment(Long entitatId);
 }

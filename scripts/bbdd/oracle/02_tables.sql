@@ -65,7 +65,8 @@
         actiu number(1,0) not null,
         databaixa timestamp,
         nom varchar2(255 char),
-        unitatid number(19,0)
+        unitatid number(19,0),
+        manteniment number(1,0) default 0 not null
     );
 
     create table rfh_fitxer (

@@ -5,8 +5,10 @@ import java.util.Locale;
 import javax.ejb.EJB;
 
 import es.caib.rfhab.back.controller.user.UserController;
+import es.caib.rfhab.back.security.EntitatMantenimentInterceptor;
 import es.caib.rfhab.back.security.UsuariIsFuncionariActiuHabilitatInterceptor;
 import es.caib.rfhab.commons.utils.Configuracio;
+import es.caib.rfhab.logic.EntitatLogicaService;
 import es.caib.rfhab.logic.FuncionariLogicaService;
 import es.caib.rfhab.logic.UsuariLogicaService;
 
@@ -53,6 +55,9 @@ public class MvcConfiguration extends WebMvcConfigurerAdapter {
 	@EJB(mappedName = UsuariLogicaService.JNDI_NAME)
 	protected UsuariLogicaService usuariLogicaEjb;
 
+	@EJB(mappedName = EntitatLogicaService.JNDI_NAME)
+	protected EntitatLogicaService entitatLogicaEjb;
+
 	@Bean
 	public LocaleChangeInterceptor localeChangeInterceptor() {
 		LocaleChangeInterceptor lci = new LocaleChangeInterceptor();
@@ -69,6 +74,9 @@ public class MvcConfiguration extends WebMvcConfigurerAdapter {
 						UserController.CONTEXTWEB + "nou/*/check",
 						UserController.CONTEXTWEB + "new",
 						UserController.CONTEXTWEB + "*/edit"); // Excepcions per als redirects inicials d'usuari
+		registry.addInterceptor(new EntitatMantenimentInterceptor(entitatLogicaEjb))
+				.addPathPatterns("/admin/**", "/user/**", "/usuari/**", "/common/**", "/superadmin/**", "/webdb/**")
+				.excludePathPatterns("/common/canviarEntitat/**");
 
 	}
 

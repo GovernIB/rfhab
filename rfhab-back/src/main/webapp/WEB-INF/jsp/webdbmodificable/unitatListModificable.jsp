@@ -3,7 +3,41 @@
 		document.getElementById('FilterDiv').style.display = 'inherit'; 
 		document.getElementById('FilterButton').style.display = 'none';
 	});
+
+	function confirmarSincroDir3(event) {
+		if (event) {
+			event.preventDefault();
+		}
+		if (!window.confirm(document.getElementById('unitat-sincro-confirmacio').textContent)) {
+			return false;
+		}
+		document.body.setAttribute('aria-busy', 'true');
+		document.getElementById('unitat-sincro-overlay').style.display = 'flex';
+		document.getElementById('unitat-sincro-form').submit();
+		return false;
+	}
+
+	window.addEventListener('pageshow', function() {
+		document.body.removeAttribute('aria-busy');
+		document.getElementById('unitat-sincro-overlay').style.display = 'none';
+	});
 </script>
+
+<fmt:message key="unitats.sincronitzacio.confirmacio" var="unitatSincroConfirmacio" />
+<fmt:message key="unitats.sincronitzacio.enproces" var="unitatSincroEnProces" />
+<span id="unitat-sincro-confirmacio" class="d-none"><c:out value="${unitatSincroConfirmacio}" /></span>
+<form id="unitat-sincro-form" method="post" action="<c:url value='/superadmin/unitat/sincronitzar' />"></form>
+<div id="unitat-sincro-overlay" role="status" aria-live="assertive"
+	 style="display:none; position:fixed; z-index:2000; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.55); align-items:center; justify-content:center;">
+	<div style="background:#fff; border-radius:.25rem; padding:2rem; text-align:center; min-width:16rem;">
+		<div aria-hidden="true"
+			 style="display:inline-block; width:3rem; height:3rem; border:.35rem solid #dee2e6; border-top-color:#007bff; border-radius:50%; animation:unitatSincroSpin .8s linear infinite;"></div>
+		<p class="mb-0 mt-3"><c:out value="${unitatSincroEnProces}" /></p>
+	</div>
+</div>
+<style>
+	@keyframes unitatSincroSpin { to { transform: rotate(360deg); } }
+</style>
 
 <c:if test="${not empty unitatSincroObservacions}">
 	<div id="unitat-sincro-resultat-modal" class="modal fade" tabindex="-1" role="dialog"

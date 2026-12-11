@@ -162,7 +162,8 @@ CREATE TABLE public.rfh_entitat (
     actiu boolean NOT NULL,
     databaixa timestamp without time zone,
     nom character varying(255),
-    unitatid bigint
+    unitatid bigint,
+    manteniment boolean DEFAULT false NOT NULL
 );
 
 

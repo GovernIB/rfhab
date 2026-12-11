@@ -15,13 +15,15 @@ public interface EntitatFields extends java.io.Serializable {
     public static final BooleanField ACTIU = new BooleanField(_TABLE_MODEL, "actiu", "actiu", 1);
     public static final LongField UNITATID = new LongField(_TABLE_MODEL, "unitatID", "unitatid", 19);
     public static final TimestampField DATABAIXA = new TimestampField(_TABLE_MODEL, "dataBaixa", "databaixa", 29);
+    public static final BooleanField MANTENIMENT = new BooleanField(_TABLE_MODEL, "manteniment", "manteniment", 1);
 
     public static final Field<?>[] ALL_ENTITAT_FIELDS = {
         ENTITATID,
         NOM,
         ACTIU,
         UNITATID,
-        DATABAIXA
+        DATABAIXA,
+        MANTENIMENT
     };
 
     public static final Field<?>[] PRIMARYKEY_FIELDS = {

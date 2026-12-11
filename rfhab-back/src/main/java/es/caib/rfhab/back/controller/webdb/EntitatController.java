@@ -213,6 +213,9 @@ public class EntitatController
     }
 
 
+      fillValuesToGroupByItemsBoolean("genapp.checkbox", groupByItemsMap, MANTENIMENT);
+
+
     return groupByItemsMap;
   }
 

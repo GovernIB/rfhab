@@ -43,6 +43,9 @@ public class EntitatJPA implements Entitat {
     @Column(name="databaixa",length = 29,precision = 6)
     java.sql.Timestamp dataBaixa;
 
+    @Column(name="manteniment",nullable = false,length = 1)
+    boolean manteniment = false;
+
 
 
   /** Constructor Buit */
@@ -50,24 +53,27 @@ public class EntitatJPA implements Entitat {
   }
 
   /** Constructor amb tots els camps  */
-  public EntitatJPA(long entitatID , java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa) {
+  public EntitatJPA(long entitatID , java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa , boolean manteniment) {
     this.entitatID=entitatID;
     this.nom=nom;
     this.actiu=actiu;
     this.unitatID=unitatID;
     this.dataBaixa=dataBaixa;
+    this.manteniment=manteniment;
 }
   /** Constructor sense valors autoincrementals */
-  public EntitatJPA(java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa) {
+  public EntitatJPA(java.lang.String nom , boolean actiu , java.lang.Long unitatID , java.sql.Timestamp dataBaixa , boolean manteniment) {
     this.nom=nom;
     this.actiu=actiu;
     this.unitatID=unitatID;
     this.dataBaixa=dataBaixa;
+    this.manteniment=manteniment;
 }
   /** Constructor dels valors Not Null */
-  public EntitatJPA(long entitatID , boolean actiu) {
+  public EntitatJPA(long entitatID , boolean actiu , boolean manteniment) {
     this.entitatID=entitatID;
     this.actiu=actiu;
+    this.manteniment=manteniment;
 }
   public EntitatJPA(Entitat __bean) {
     this.setEntitatID(__bean.getEntitatID());
@@ -75,6 +81,7 @@ public class EntitatJPA implements Entitat {
     this.setActiu(__bean.isActiu());
     this.setUnitatID(__bean.getUnitatID());
     this.setDataBaixa(__bean.getDataBaixa());
+    this.setManteniment(__bean.isManteniment());
 	}
 
 	public long getEntitatID() {
@@ -110,6 +117,13 @@ public class EntitatJPA implements Entitat {
 	};
 	public void setDataBaixa(java.sql.Timestamp _dataBaixa_) {
 		this.dataBaixa = _dataBaixa_;
+	};
+
+	public boolean isManteniment() {
+		return(manteniment);
+	};
+	public void setManteniment(boolean _manteniment_) {
+		this.manteniment = _manteniment_;
 	};
 
 
@@ -203,6 +217,7 @@ public class EntitatJPA implements Entitat {
     __tmp.setActiu(__bean.isActiu());
     __tmp.setUnitatID(__bean.getUnitatID());
     __tmp.setDataBaixa(__bean.getDataBaixa());
+    __tmp.setManteniment(__bean.isManteniment());
 		return __tmp;
 	}
 

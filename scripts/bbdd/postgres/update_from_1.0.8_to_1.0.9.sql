@@ -1,0 +1,2 @@
+ALTER TABLE rfh_entitat
+    ADD COLUMN manteniment BOOLEAN DEFAULT FALSE NOT NULL;

@@ -14,6 +14,9 @@ import org.springframework.web.servlet.ModelAndView;
 import es.caib.rfhab.back.controller.webdb.UsuariController;
 import es.caib.rfhab.back.form.webdb.UsuariForm;
 import es.caib.rfhab.back.security.LoginInfo;
+import es.caib.rfhab.back.utils.EntitatMantenimentResponse;
+import es.caib.rfhab.commons.utils.Constants;
+import es.caib.rfhab.logic.EntitatLogicaService;
 import es.caib.rfhab.logic.SistramitLogicaService;
 import es.caib.rfhab.logic.UnitatLogicaService;
 import es.caib.rfhab.persistence.UnitatJPA;
@@ -33,6 +36,9 @@ public class CommonController extends UsuariController {
 	@EJB(mappedName = UnitatLogicaService.JNDI_NAME)
 	protected UnitatLogicaService unitatLogicaEjb;
 
+	@EJB(mappedName = EntitatLogicaService.JNDI_NAME)
+	protected EntitatLogicaService entitatLogicaEjb;
+
 	@RequestMapping(value = "/canviarEntitat/{entitatId}")
 	public ModelAndView canviarEntitat(HttpServletRequest request, HttpServletResponse response,
 			@PathVariable(name = "entitatId") String entitatId) throws Exception {
@@ -40,7 +46,14 @@ public class CommonController extends UsuariController {
 		if (entitatId != null && !entitatId.isEmpty()) {
 			log.info("canviarEntitat: " + entitatId);
 			LoginInfo loginInfo = LoginInfo.getInstance();
-			loginInfo.setEntitatIDActual(Long.parseLong(entitatId));
+			Long novaEntitatId = Long.valueOf(entitatId);
+			if (!loginInfo.getRoles().contains(Constants.ROLE_SUPER)
+					&& entitatLogicaEjb.isManteniment(novaEntitatId)) {
+				EntitatMantenimentResponse.escriure(response, "entitat.manteniment.titol",
+						"entitat.manteniment.missatge");
+				return null;
+			}
+			loginInfo.setEntitatIDActual(novaEntitatId);
 
 			//TODOOO????? revisar codidir3actual
 			// UnitatJPA unitat = unitatLogicaEjb.findByEntitatId(Long.parseLong(entitatId));

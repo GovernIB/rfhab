@@ -25,6 +25,9 @@
         <c:if test="${!gen:contains(__theFilterForm.hiddenFields,EntitatFields.DATABAIXA)}">
         <th>${rfh:getSortIcons(__theFilterForm,EntitatFields.DATABAIXA)}</th>
         </c:if>
+        <c:if test="${!gen:contains(__theFilterForm.hiddenFields,EntitatFields.MANTENIMENT)}">
+        <th>${rfh:getSortIcons(__theFilterForm,EntitatFields.MANTENIMENT)}</th>
+        </c:if>
 
 
         <c:forEach var="__entry" items="${__theFilterForm.additionalFields}">

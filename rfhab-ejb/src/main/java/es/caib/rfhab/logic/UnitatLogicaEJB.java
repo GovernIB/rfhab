@@ -188,6 +188,10 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
     public ResultatSincroUnitats sincronitzarArbreDir3(List<UnidadWs> unitatsWs, String codiArrel,
             java.sql.Timestamp dataPrimeraSincro,
             Long usuariId, boolean primeraSincro) throws I18NException {
+        log.info("Iniciant sincronització DIR3 per " + codiArrel + "; unitats rebudes="
+                + (unitatsWs == null ? "null" : unitatsWs.size())
+                + "; primera sincronització=" + primeraSincro
+                + "; data primera sincronització=" + dataPrimeraSincro);
         if (unitatsWs == null) {
             throw new I18NException("error.sincronitzardir3caib");
         }
@@ -203,8 +207,21 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 throw new I18NException("error.sincronitzardir3caib");
             }
         }
+        int unitatsDir3Vigents = 0;
+        int unitatsDir3NoVigents = 0;
+        for (UnidadWs ws : unitatsWs) {
+            if (UnitatEstat.VIGENT.getValue().equals(ws.getCodigoEstadoEntidad())) {
+                unitatsDir3Vigents++;
+            } else {
+                unitatsDir3NoVigents++;
+            }
+        }
+        log.info("Resposta DIR3 validada per " + codiArrel + ": rebudes=" + unitatsWs.size()
+                + ", vigents=" + unitatsDir3Vigents + ", no vigents=" + unitatsDir3NoVigents);
 
         List<Unitat> existents = select(UnitatFields.UNITATID.isNotNull());
+        log.info("Començant comparació DIR3 per " + codiArrel + ": unitats ja existents="
+                + existents.size());
         Map<String, Unitat> perCodiVersio = new HashMap<String, Unitat>();
         for (Unitat existent : existents) {
             perCodiVersio.put(clau(existent.getCodi(), existent.getVersio()), existent);
@@ -228,7 +245,13 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             if (nova) {
                 UnitatJPA novaUnitat = new UnitatJPA();
                 actualitzarDadesDir3(novaUnitat, ws);
-                unitat = create(novaUnitat);
+                log.info("Creant unitat DIR3 " + ws.getCodigo() + " versió " + versio);
+                try {
+                    unitat = create(novaUnitat);
+                } catch (I18NException e) {
+                    log.error("Error creant unitat DIR3 " + ws.getCodigo() + " versió " + versio, e);
+                    throw e;
+                }
                 creades.add(clau);
             } else {
                 actualitzades.add(clau);
@@ -332,6 +355,9 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 continue;
             }
 
+            log.info("Reassignant referències DIR3 de " + existent.getCodi() + " versió "
+                    + existent.getVersio() + " a " + novaUnitat.getCodi() + " versió "
+                    + novaUnitat.getVersio());
             int referenciesUnitat = reassignarReferencies(existent, novaUnitat, usuariId);
             referenciesActualitzades += referenciesUnitat;
             if (referenciesUnitat > 0) {
@@ -349,6 +375,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             for (Unitat existent : existents) {
                 if (UnitatEstat.VIGENT.getValue().equals(existent.getEstat())
                         && !vigentsRebudes.contains(clau(existent.getCodi(), existent.getVersio()))) {
+                    existent.setEstat(UnitatEstat.PENDENT_REVISION.getValue());
                     unitatsLlegatConservades.add(clau(existent.getCodi(), existent.getVersio()));
                 }
             }
@@ -356,14 +383,25 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
                 avisos.add(unitatsLlegatConservades.size()
                         + " unitats manuals vigents no trobades a DIR3 s'han conservat per a revisió.");
             }
+            log.info("Primera sincronització DIR3: " + unitatsLlegatConservades.size()
+                    + " unitats manuals sense correspondència marcades amb estat "
+                    + UnitatEstat.PENDENT_REVISION.getValue() + ": " + unitatsLlegatConservades);
         }
 
         String observacions = construirObservacions(creades, actualitzades, donadesDeBaixa,
                 referenciesActualitzades, detallsReferencies, avisos, unitatsLlegatConservades);
+        log.info("Canvis DIR3 preparats per " + codiArrel + ": creades=" + creades.size()
+                + ", actualitzades=" + actualitzades.size() + ", no vigents=" + donadesDeBaixa.size()
+                + ", manuals pendents de revisió=" + unitatsLlegatConservades.size()
+                + ", referències reassignades=" + referenciesActualitzades
+                + ", avisos=" + avisos.size());
         java.sql.Timestamp ara = new java.sql.Timestamp(System.currentTimeMillis());
         SincroUnitats registre = new SincroUnitatsJPA(ara, ara,
                 dataPrimeraSincro == null ? ara : dataPrimeraSincro, codiArrel, observacions, usuariId);
         sincroUnitatsEjb.create(registre);
+        log.info("Sincronització DIR3 completada per " + codiArrel + "; creades=" + creades.size()
+                + "; actualitzades=" + actualitzades.size() + "; baixes=" + donadesDeBaixa.size()
+                + "; referències reassignades=" + referenciesActualitzades + "; avisos=" + avisos.size());
         return new ResultatSincroUnitats(!avisos.isEmpty(), observacions);
     }
 

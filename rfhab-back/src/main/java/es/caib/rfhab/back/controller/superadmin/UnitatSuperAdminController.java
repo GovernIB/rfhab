@@ -84,30 +84,47 @@ public class UnitatSuperAdminController extends UnitatController {
 		LoginInfo loginInfo = LoginInfo.getInstance();
 		String codiArrel = loginInfo.getCodiDir3Actual();
 		if (codiArrel == null || codiArrel.trim().isEmpty()) {
-			throw new I18NException("error.sincronitzardir3caib.codi.entitat");
+			createMessageError(request, "error.sincronitzardir3caib.codi.entitat", null, null);
+			log.warn("No s'ha pogut iniciar la sincronització DIR3: falta el codi DIR3 de l'entitat actual.");
+			return llistatPaginat(request, response, 1);
 		}
-		List<SincroUnitats> sincronitzacions = sincroUnitatsEjb
-				.select(SincroUnitatsFields.CODIENTITAT.equal(codiArrel));
 
-		Timestamp dataDarreraSincro = null;
-		Timestamp dataPrimeraSincro = null;
-		if (sincronitzacions != null) {
-			for (SincroUnitats sincronitzacio : sincronitzacions) {
-				Timestamp darrera = sincronitzacio.getDataDarreraSincro();
-				if (darrera != null && (dataDarreraSincro == null || darrera.after(dataDarreraSincro))) {
-					dataDarreraSincro = darrera;
-				}
-				Timestamp primera = sincronitzacio.getDataPrimeraSincro();
-				if (primera != null && (dataPrimeraSincro == null || primera.before(dataPrimeraSincro))) {
-					dataPrimeraSincro = primera;
+		ResultatSincroUnitats resultat;
+		try {
+			List<SincroUnitats> sincronitzacions = sincroUnitatsEjb
+					.select(SincroUnitatsFields.CODIENTITAT.equal(codiArrel));
+
+			Timestamp dataDarreraSincro = null;
+			Timestamp dataPrimeraSincro = null;
+			if (sincronitzacions != null) {
+				for (SincroUnitats sincronitzacio : sincronitzacions) {
+					Timestamp darrera = sincronitzacio.getDataDarreraSincro();
+					if (darrera != null && (dataDarreraSincro == null || darrera.after(dataDarreraSincro))) {
+						dataDarreraSincro = darrera;
+					}
+					Timestamp primera = sincronitzacio.getDataPrimeraSincro();
+					if (primera != null && (dataPrimeraSincro == null || primera.before(dataPrimeraSincro))) {
+						dataPrimeraSincro = primera;
+					}
 				}
 			}
+
+			boolean primeraSincro = sincronitzacions == null || sincronitzacions.isEmpty();
+			log.info("Iniciant sincronització DIR3 per " + codiArrel
+					+ "; data darrera sincronització=" + dataDarreraSincro
+					+ "; data primera sincronització=" + dataPrimeraSincro
+					+ "; primera sincronització=" + primeraSincro);
+			List<UnidadWs> arbre = new Dir3CaibPlugin().sincronitzar(codiArrel, dataDarreraSincro, dataPrimeraSincro);
+			log.info("Resposta DIR3 rebuda per " + codiArrel + ": "
+					+ (arbre == null ? "null" : arbre.size()) + " unitats.");
+			resultat = unitatLogicaEjb.sincronitzarArbreDir3(arbre, codiArrel, dataPrimeraSincro,
+					loginInfo.getUsuariPersona().getUsuariID(), primeraSincro);
+		} catch (Exception e) {
+			String missatge = createMessageError(request, "error.sincronitzardir3caib.proces", null, null);
+			log.error("Error en el procés de sincronització DIR3 per " + codiArrel + ": " + missatge, e);
+			return llistatPaginat(request, response, 1);
 		}
 
-		boolean primeraSincro = sincronitzacions == null || sincronitzacions.isEmpty();
-		List<UnidadWs> arbre = new Dir3CaibPlugin().sincronitzar(codiArrel, dataDarreraSincro, dataPrimeraSincro);
-		ResultatSincroUnitats resultat = unitatLogicaEjb.sincronitzarArbreDir3(arbre, codiArrel, dataPrimeraSincro,
-				loginInfo.getUsuariPersona().getUsuariID(), primeraSincro);
 		if (resultat.isCalRevisio()) {
 			createMessageWarning(request, "unitats.sincronitzacio.completada.avisos", null);
 		} else {

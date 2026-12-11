@@ -30,21 +30,18 @@ public class Dir3CaibPlugin implements IDir3CaibPlugin {
 	public List<UnidadWs> sincronitzar(String codiArrel, Timestamp fechaActualizacion, Timestamp fechaSincronizacion)
 			throws I18NException {
 
-		log.info("INICI Dir3CaibPlugin: sincronitzar");
+		log.info("Iniciant consulta d'unitats DIR3 per " + codiArrel
+				+ "; data darrera actualització=" + fechaActualizacion
+				+ "; data inicial de sincronització=" + fechaSincronizacion);
 
 		try {
 			List<UnidadWs> unitats = obtenirArbreUnidadesV2(codiArrel, fechaActualizacion, fechaSincronizacion);
-
-			if (unitats == null || unitats.isEmpty()) {
-				log.info("No hi ha unitats DIR3 per sincronitzar");
-			} else {
-				log.info("Unitats DIR3 obtingudes: " + unitats.size());
-			}
-			log.info("FI Dir3CaibPlugin: sincronitzar");
+			log.info("DIR3 ha retornat " + (unitats == null ? 0 : unitats.size())
+					+ " unitats per " + codiArrel + ".");
 			return unitats;
 
 		} catch (Exception e) {
-			log.error("Error sincronitzant amb DIR3CAIB", e);
+			log.error("Error consultant l'arbre d'unitats DIR3 per " + codiArrel, e);
 			throw new I18NException(e, "error.sincronitzardir3caib");
 		}
 	}

@@ -74,7 +74,7 @@ public class UnitatSuperAdminController extends UnitatController {
 			unitatFilterForm.setViewButtonVisible(false);
 			unitatFilterForm.setVisibleMultipleSelection(false);
 
-			unitatFilterForm.addAdditionalButton(new AdditionalButton("fa fa-repeat", "unitats.sincronitzar",
+			unitatFilterForm.addAdditionalButton(new AdditionalButton("fa fa-sync-alt", "unitats.sincronitzar",
 					"javascript:confirmarSincroDir3(event);", AdditionalButtonStyle.PRIMARY));
 		}
 

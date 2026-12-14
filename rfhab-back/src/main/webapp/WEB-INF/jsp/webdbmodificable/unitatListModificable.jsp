@@ -13,20 +13,32 @@
 		}
 		document.body.setAttribute('aria-busy', 'true');
 		document.getElementById('unitat-sincro-overlay').style.display = 'flex';
-		document.getElementById('unitat-sincro-form').submit();
+		var form = document.createElement('form');
+		form.id = 'unitat-sincro-post-form';
+		form.method = 'post';
+		form.action = document.getElementById('unitat-sincro-form-config').getAttribute('data-submit-url');
+		form.style.display = 'none';
+		document.body.appendChild(form);
+		form.submit();
 		return false;
 	}
 
 	window.addEventListener('pageshow', function() {
 		document.body.removeAttribute('aria-busy');
 		document.getElementById('unitat-sincro-overlay').style.display = 'none';
+		var form = document.getElementById('unitat-sincro-post-form');
+		if (form && form.parentNode) {
+			form.parentNode.removeChild(form);
+		}
 	});
 </script>
 
 <fmt:message key="unitats.sincronitzacio.confirmacio" var="unitatSincroConfirmacio" />
 <fmt:message key="unitats.sincronitzacio.enproces" var="unitatSincroEnProces" />
+<c:url var="unitatSincroUrl" value="/superadmin/unitat/sincronitzar" />
 <span id="unitat-sincro-confirmacio" class="d-none"><c:out value="${unitatSincroConfirmacio}" /></span>
-<form id="unitat-sincro-form" method="post" action="<c:url value='/superadmin/unitat/sincronitzar' />"></form>
+<span id="unitat-sincro-form-config" class="d-none"
+	  data-submit-url="<c:out value='${unitatSincroUrl}' />"></span>
 <div id="unitat-sincro-overlay" role="status" aria-live="assertive"
 	 style="display:none; position:fixed; z-index:2000; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.55); align-items:center; justify-content:center;">
 	<div style="background:#fff; border-radius:.25rem; padding:2rem; text-align:center; min-width:16rem;">

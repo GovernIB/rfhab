@@ -31,6 +31,59 @@
 			form.parentNode.removeChild(form);
 		}
 	});
+
+	function mostrarEstatCopiaSincro(idMissatge) {
+		document.getElementById('unitat-sincro-accions-estat').textContent =
+			document.getElementById(idMissatge).textContent;
+	}
+
+	function copiarResultatSincro() {
+		var text = document.getElementById('unitat-sincro-resultat-text').textContent;
+		if (navigator.clipboard && window.isSecureContext) {
+			navigator.clipboard.writeText(text).then(function() {
+				mostrarEstatCopiaSincro('unitat-sincro-copiat');
+			}, function() {
+				copiarResultatSincroLegacy(text);
+			});
+			return;
+		}
+		copiarResultatSincroLegacy(text);
+	}
+
+	function copiarResultatSincroLegacy(text) {
+		var textarea = document.createElement('textarea');
+		textarea.value = text;
+		textarea.setAttribute('readonly', '');
+		textarea.style.position = 'fixed';
+		textarea.style.left = '-9999px';
+		document.body.appendChild(textarea);
+		textarea.select();
+		var copiat = false;
+		try {
+			copiat = document.execCommand('copy');
+		} catch (e) {
+			copiat = false;
+		} finally {
+			document.body.removeChild(textarea);
+		}
+		mostrarEstatCopiaSincro(copiat ? 'unitat-sincro-copiat' : 'unitat-sincro-copia-error');
+	}
+
+	function descarregarResultatSincro() {
+		var text = document.getElementById('unitat-sincro-resultat-text').textContent;
+		var fitxer = new Blob([text], { type: 'text/plain;charset=utf-8' });
+		var url = window.URL.createObjectURL(fitxer);
+		var enllac = document.createElement('a');
+		enllac.href = url;
+		enllac.download = 'sincronitzacio-dir3.txt';
+		document.body.appendChild(enllac);
+		enllac.click();
+		document.body.removeChild(enllac);
+		window.setTimeout(function() {
+			window.URL.revokeObjectURL(url);
+		}, 0);
+		mostrarEstatCopiaSincro('unitat-sincro-descarregat');
+	}
 </script>
 
 <fmt:message key="unitats.sincronitzacio.confirmacio" var="unitatSincroConfirmacio" />
@@ -65,9 +118,22 @@
 					</button>
 				</div>
 				<div class="modal-body">
-					<pre class="mb-0" style="white-space: pre-wrap; overflow-wrap: anywhere;"><c:out value="${unitatSincroObservacions}" /></pre>
+					<pre id="unitat-sincro-resultat-text" class="mb-0" style="white-space: pre-wrap; overflow-wrap: anywhere;"><c:out value="${unitatSincroObservacions}" /></pre>
 				</div>
 				<div class="modal-footer">
+					<fmt:message key="unitats.sincronitzacio.copiat" var="unitatSincroCopiat" />
+					<fmt:message key="unitats.sincronitzacio.copia.error" var="unitatSincroCopiaError" />
+					<fmt:message key="unitats.sincronitzacio.descarregat" var="unitatSincroDescarregat" />
+					<button type="button" class="btn btn-outline-primary" onclick="copiarResultatSincro();">
+						<fmt:message key="unitats.sincronitzacio.copiar" />
+					</button>
+					<button type="button" class="btn btn-outline-primary" onclick="descarregarResultatSincro();">
+						<fmt:message key="unitats.sincronitzacio.descarregar" />
+					</button>
+					<span id="unitat-sincro-accions-estat" class="mr-auto" role="status" aria-live="polite"></span>
+					<span id="unitat-sincro-copiat" class="d-none"><c:out value="${unitatSincroCopiat}" /></span>
+					<span id="unitat-sincro-copia-error" class="d-none"><c:out value="${unitatSincroCopiaError}" /></span>
+					<span id="unitat-sincro-descarregat" class="d-none"><c:out value="${unitatSincroDescarregat}" /></span>
 					<button type="button" class="btn btn-secondary" data-dismiss="modal">
 						<fmt:message key="acceptar" />
 					</button>

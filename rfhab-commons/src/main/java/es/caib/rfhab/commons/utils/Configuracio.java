@@ -176,6 +176,12 @@ public class Configuracio implements Constants {
         return defaultEntitat;
     }
 
+    public static String getUnitatsSincronitzacioCodiArrel() {
+        String codiArrel = getAppProperties()
+                .getProperty(RFHAB_PROPERTY_BASE + "unitats.sincronitzacio.codiarrel");
+        return codiArrel == null || codiArrel.trim().isEmpty() ? null : codiArrel.trim();
+    }
+
     private static String getDefaultEntitatProperty() {
         return getAppProperties().getProperty(DEFAULT_ENTITAT_PROPERTY);
     }

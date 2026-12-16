@@ -20,6 +20,7 @@ import es.caib.rfhab.back.controller.webdb.UnitatController;
 import es.caib.rfhab.back.form.webdb.UnitatFilterForm;
 import es.caib.rfhab.back.form.webdb.UnitatForm;
 import es.caib.rfhab.back.security.LoginInfo;
+import es.caib.rfhab.commons.utils.Configuracio;
 import es.caib.rfhab.logic.EntitatLogicaService;
 import es.caib.rfhab.ejb.SincroUnitatsService;
 import es.caib.rfhab.logic.ResultatSincroUnitats;
@@ -74,6 +75,7 @@ public class UnitatSuperAdminController extends UnitatController {
 			unitatFilterForm.setViewButtonVisible(false);
 			unitatFilterForm.setVisibleMultipleSelection(false);
 
+			mav.addObject("unitatSincroCodiArrel", Configuracio.getUnitatsSincronitzacioCodiArrel());
 			unitatFilterForm.addAdditionalButton(new AdditionalButton("fa fa-sync-alt", "unitats.sincronitzar",
 					"javascript:confirmarSincroDir3(event);", AdditionalButtonStyle.PRIMARY));
 		}
@@ -87,37 +89,27 @@ public class UnitatSuperAdminController extends UnitatController {
 	public ModelAndView sincronitzar(HttpServletRequest request, HttpServletResponse response)
 			throws Exception {
 		LoginInfo loginInfo = LoginInfo.getInstance();
-		Long entitatId = loginInfo.getEntitatIDActual();
-		String codiArrel;
-		try {
-			codiArrel = entitatId == null ? loginInfo.getCodiDir3Actual()
-					: entitatLogicaEjb.findCodiDir3ByEntitatId(entitatId);
-		} catch (Exception e) {
-			createMessageError(request, "error.sincronitzardir3caib.proces", null, null);
-			log.error("No s'ha pogut obtenir el codi DIR3 de l'entitat actual.", e);
-			return llistatPaginat(request, response, 1);
-		}
+		String codiArrel = Configuracio.getUnitatsSincronitzacioCodiArrel();
 		if (codiArrel == null || codiArrel.trim().isEmpty()) {
-			createMessageError(request, "error.sincronitzardir3caib.codi.entitat", null, null);
-			log.warn("No s'ha pogut iniciar la sincronització DIR3: falta el codi DIR3 de l'entitat actual.");
+			createMessageError(request, "error.sincronitzardir3caib.codiarrel", null, null);
+			log.error("No s'ha pogut iniciar la sincronització DIR3: falta la propietat "
+					+ "es.caib.rfhab.unitats.sincronitzacio.codiarrel.");
 			return llistatPaginat(request, response, 1);
 		}
 
-		if (entitatId == null) {
-			long entitatIdTrobada;
-			try {
-				entitatIdTrobada = entitatLogicaEjb.findEntitatByDir3(codiArrel);
-			} catch (Exception e) {
-				createMessageError(request, "error.sincronitzardir3caib.proces", null, null);
-				log.error("No s'ha pogut resoldre l'entitat associada al codi DIR3 " + codiArrel + ".", e);
-				return llistatPaginat(request, response, 1);
-			}
+		Long entitatId;
+		try {
+			long entitatIdTrobada = entitatLogicaEjb.findEntitatByDir3(codiArrel);
 			if (entitatIdTrobada <= 0) {
 				createMessageError(request, "error.sincronitzardir3caib.codi.entitat", null, null);
-				log.warn("No s'ha trobat l'entitat associada al codi DIR3 " + codiArrel + ".");
+				log.warn("No s'ha trobat cap entitat associada al codi DIR3 configurat " + codiArrel + ".");
 				return llistatPaginat(request, response, 1);
 			}
-			entitatId = entitatIdTrobada;
+			entitatId = Long.valueOf(entitatIdTrobada);
+		} catch (Exception e) {
+			createMessageError(request, "error.sincronitzardir3caib.proces", null, null);
+			log.error("No s'ha pogut resoldre l'entitat associada al codi DIR3 configurat " + codiArrel + ".", e);
+			return llistatPaginat(request, response, 1);
 		}
 
 		ResultatSincroUnitats resultat = null;
@@ -187,6 +179,7 @@ public class UnitatSuperAdminController extends UnitatController {
 		ModelAndView llistat = llistatPaginat(request, response, 1);
 		if (resultat != null && resultat.isCalRevisio() && llistat != null) {
 			llistat.addObject("unitatSincroObservacions", resultat.getObservacions());
+			llistat.addObject("unitatSincroLlocsPerRevisar", resultat.getLlocsPerRevisar());
 		}
 		return llistat;
 	}

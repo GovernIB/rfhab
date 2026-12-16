@@ -86,7 +86,9 @@
 	}
 </script>
 
-<fmt:message key="unitats.sincronitzacio.confirmacio" var="unitatSincroConfirmacio" />
+<fmt:message key="unitats.sincronitzacio.confirmacio" var="unitatSincroConfirmacio">
+	<fmt:param value="${unitatSincroCodiArrel}" />
+</fmt:message>
 <fmt:message key="unitats.sincronitzacio.enproces" var="unitatSincroEnProces" />
 <c:url var="unitatSincroUrl" value="/superadmin/unitat/sincronitzar" />
 <span id="unitat-sincro-confirmacio" class="d-none"><c:out value="${unitatSincroConfirmacio}" /></span>

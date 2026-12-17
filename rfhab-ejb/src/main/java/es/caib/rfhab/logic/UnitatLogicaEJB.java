@@ -234,6 +234,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         List<String> donadesDeBaixa = new ArrayList<String>();
         List<String> avisos = new ArrayList<String>();
         List<String> detallsReferencies = new ArrayList<String>();
+        List<LlocSincroRevisio> llocsPerRevisar = new ArrayList<LlocSincroRevisio>();
         Set<Long> baixesAquestaSincro = new HashSet<Long>();
         Set<String> vigentsRebudes = new HashSet<String>();
 
@@ -358,12 +359,14 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
             log.info("Reassignant referències DIR3 de " + existent.getCodi() + " versió "
                     + existent.getVersio() + " a " + novaUnitat.getCodi() + " versió "
                     + novaUnitat.getVersio());
-            int referenciesUnitat = reassignarReferencies(existent, novaUnitat, usuariId);
+            boolean unitatDividida = candidates != null && candidates.size() > 1;
+            int referenciesUnitat = reassignarReferencies(existent, novaUnitat, usuariId, unitatDividida,
+                    llocsPerRevisar);
             referenciesActualitzades += referenciesUnitat;
             if (referenciesUnitat > 0) {
                 detallsReferencies.add(existent.getCodi() + " v" + existent.getVersio() + " -> "
                         + novaUnitat.getCodi() + " v" + novaUnitat.getVersio() + " (" + referenciesUnitat + ")");
-                if (candidates != null && candidates.size() > 1) {
+                if (unitatDividida) {
                     avisos.add("La unitat " + existent.getCodi() + " es divideix; assignada a "
                             + novaUnitat.getCodi() + " (primera substituta). Revisar referències.");
                 }
@@ -402,7 +405,7 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         log.info("Sincronització DIR3 completada per " + codiArrel + "; creades=" + creades.size()
                 + "; actualitzades=" + actualitzades.size() + "; baixes=" + donadesDeBaixa.size()
                 + "; referències reassignades=" + referenciesActualitzades + "; avisos=" + avisos.size());
-        return new ResultatSincroUnitats(!avisos.isEmpty(), observacions);
+        return new ResultatSincroUnitats(!avisos.isEmpty(), observacions, llocsPerRevisar);
     }
 
     private void actualitzarDadesDir3(Unitat unitat, UnidadWs ws) {
@@ -448,8 +451,8 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         return unitat == null ? null : Integer.valueOf(unitat.getVersio());
     }
 
-    private int reassignarReferencies(Unitat unitatAntiga, Unitat unitatNova, Long usuariId)
-            throws I18NException {
+    private int reassignarReferencies(Unitat unitatAntiga, Unitat unitatNova, Long usuariId, boolean unitatDividida,
+            List<LlocSincroRevisio> llocsPerRevisar) throws I18NException {
         int actualitzades = 0;
         List<Entitat> entitats = entitatLogicaEjb
                 .select(EntitatFields.UNITATID.equal(unitatAntiga.getUnitatID()));
@@ -464,6 +467,12 @@ public class UnitatLogicaEJB extends UnitatEJB implements UnitatLogicaService {
         for (Lloc lloc : llocs) {
             lloc.setUnitatID(unitatNova.getUnitatID());
             llocLogicaEjb.update(lloc);
+            if (unitatDividida) {
+                llocsPerRevisar.add(new LlocSincroRevisio(Long.valueOf(lloc.getLlocID()),
+                        lloc.getCodiLlocPropi(), lloc.getNom(),
+                        unitatAntiga.getCodi() + " v" + unitatAntiga.getVersio(),
+                        unitatNova.getCodi() + " v" + unitatNova.getVersio()));
+            }
             HistoricLlocJPA historicLloc = new HistoricLlocJPA();
             historicLloc.setLlocID(lloc.getLlocID());
             historicLloc.setNumeroCai(Constants.NUMEROCAI_BUIT);

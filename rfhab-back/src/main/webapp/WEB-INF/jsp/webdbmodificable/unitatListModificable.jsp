@@ -38,7 +38,7 @@
 	}
 
 	function copiarResultatSincro() {
-		var text = document.getElementById('unitat-sincro-resultat-text').textContent;
+		var text = obtenirTextResultatSincro();
 		if (navigator.clipboard && window.isSecureContext) {
 			navigator.clipboard.writeText(text).then(function() {
 				mostrarEstatCopiaSincro('unitat-sincro-copiat');
@@ -70,7 +70,7 @@
 	}
 
 	function descarregarResultatSincro() {
-		var text = document.getElementById('unitat-sincro-resultat-text').textContent;
+		var text = obtenirTextResultatSincro();
 		var fitxer = new Blob([text], { type: 'text/plain;charset=utf-8' });
 		var url = window.URL.createObjectURL(fitxer);
 		var enllac = document.createElement('a');
@@ -83,6 +83,15 @@
 			window.URL.revokeObjectURL(url);
 		}, 0);
 		mostrarEstatCopiaSincro('unitat-sincro-descarregat');
+	}
+
+	function obtenirTextResultatSincro() {
+		var text = document.getElementById('unitat-sincro-resultat-text').textContent;
+		var llocsPerRevisar = document.getElementById('unitat-sincro-resultat-llocs-text');
+		if (llocsPerRevisar && llocsPerRevisar.textContent.trim()) {
+			text += '\n\n' + llocsPerRevisar.textContent.trim();
+		}
+		return text;
 	}
 </script>
 
@@ -120,7 +129,47 @@
 					</button>
 				</div>
 				<div class="modal-body">
+					<c:if test="${not empty unitatSincroLlocsPerRevisar}">
+						<div class="alert alert-warning" role="note">
+							<strong><fmt:message key="unitats.sincronitzacio.llocs.revisar.titol" /></strong>
+							<p class="mb-2"><fmt:message key="unitats.sincronitzacio.llocs.revisar.descripcio" /></p>
+							<div class="table-responsive">
+								<table class="table table-sm table-warning table-bordered mb-3">
+									<thead>
+										<tr>
+											<th scope="col"><fmt:message key="unitats.sincronitzacio.llocs.codi" /></th>
+											<th scope="col"><fmt:message key="unitats.sincronitzacio.llocs.nom" /></th>
+											<th scope="col"><fmt:message key="unitats.sincronitzacio.llocs.unitat.anterior" /></th>
+											<th scope="col"><fmt:message key="unitats.sincronitzacio.llocs.unitat.assignada" /></th>
+											<th scope="col"><fmt:message key="unitats.sincronitzacio.llocs.editar" /></th>
+										</tr>
+									</thead>
+									<tbody>
+										<c:forEach var="llocRevisio" items="${unitatSincroLlocsPerRevisar}">
+											<c:url var="llocRevisioEditUrl" value="/admin/lloc/${llocRevisio.llocId}/edit" />
+											<tr>
+												<td><c:out value="${llocRevisio.codiLlocPropi}" /></td>
+												<td><c:out value="${llocRevisio.nom}" /></td>
+												<td><c:out value="${llocRevisio.unitatAnterior}" /></td>
+												<td><c:out value="${llocRevisio.unitatNova}" /></td>
+												<td>
+													<a class="btn btn-sm btn-warning" href="<c:out value='${llocRevisioEditUrl}' />">
+														<fmt:message key="unitats.sincronitzacio.llocs.editar" />
+													</a>
+												</td>
+											</tr>
+										</c:forEach>
+									</tbody>
+								</table>
+							</div>
+						</div>
+					</c:if>
 					<pre id="unitat-sincro-resultat-text" class="mb-0" style="white-space: pre-wrap; overflow-wrap: anywhere;"><c:out value="${unitatSincroObservacions}" /></pre>
+					<c:if test="${not empty unitatSincroLlocsPerRevisar}">
+						<pre id="unitat-sincro-resultat-llocs-text" class="d-none"><fmt:message key="unitats.sincronitzacio.llocs.revisar.titol" />
+<c:forEach var="llocRevisio" items="${unitatSincroLlocsPerRevisar}"><fmt:message key="unitats.sincronitzacio.llocs.codi" />: <c:out value="${llocRevisio.codiLlocPropi}" />; <fmt:message key="unitats.sincronitzacio.llocs.nom" />: <c:out value="${llocRevisio.nom}" />; <fmt:message key="unitats.sincronitzacio.llocs.unitat.anterior" />: <c:out value="${llocRevisio.unitatAnterior}" />; <fmt:message key="unitats.sincronitzacio.llocs.unitat.assignada" />: <c:out value="${llocRevisio.unitatNova}" />
+</c:forEach></pre>
+					</c:if>
 				</div>
 				<div class="modal-footer">
 					<fmt:message key="unitats.sincronitzacio.copiat" var="unitatSincroCopiat" />
